@@ -58,7 +58,7 @@ uv run chainsout daemon               # bucle programado (alternativa a cron)
 Con cron (máquina con cron):
 
 ```
-0 8-22/3 * * * cd /ruta/chains-out && ~/.local/bin/uv run chainsout run >> run.log 2>&1
+0 8-22/3 * * * cd /ruta/chains-out && uv run chainsout run >> run.log 2>&1
 ```
 
 Sin cron (p. ej. dentro de un contenedor): `chainsout daemon` ejecuta `run` cada 3 h entre las
