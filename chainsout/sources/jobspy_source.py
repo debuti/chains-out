@@ -64,8 +64,25 @@ def _scrape(scrape_jobs: Callable, site: str, **kw) -> list[Job]:
     return [row_to_job(r, site) for r in df.to_dict("records")]
 
 
-def fetch(cfg: dict, stats: dict) -> list[Job]:
-    """Ejecuta todas las búsquedas de searches.yaml. Tolera fallos por búsqueda y por sitio."""
+LINKEDIN_OFFSET_KEY = "linkedin_offset"
+
+
+def _rotate(plan: list, site: str, per_run: int, db) -> tuple[list, int]:
+    """Reparte las búsquedas de `site` entre ejecuciones: `per_run` cada vez, por turnos.
+
+    LinkedIn bloquea las IPs de GitHub tras una decena de búsquedas seguidas.
+    Devuelve el plan recortado y el offset de partida.
+    """
+    mine = [p for p in plan if p[0] == site]
+    if not per_run or len(mine) <= per_run:
+        return plan, 0
+    start = int((db.kv_get(LINKEDIN_OFFSET_KEY) if db else None) or 0) % len(mine)
+    chosen = {id(p) for p in (mine + mine)[start:start + per_run]}
+    return [p for p in plan if p[0] != site or id(p) in chosen], start
+
+
+def fetch(cfg: dict, stats: dict, db=None) -> list[Job]:
+    """Ejecuta las búsquedas de searches.yaml. Tolera fallos por búsqueda y por sitio."""
     from jobspy import scrape_jobs
 
     d = cfg.get("defaults", {})
@@ -92,17 +109,26 @@ def fetch(cfg: dict, stats: dict) -> list[Job]:
                 plan.append(("google", dict(search_term=term,
                                             google_search_term=f"{term} remote jobs in {loc}")))
 
+    li = srcs.get("linkedin", {})
+    n_li = sum(1 for p in plan if p[0] == "linkedin")
+    plan, start = _rotate(plan, "linkedin", int(li.get("max_queries_per_run", 0)), db)
+    hours = {"linkedin": int(li.get("hours_old", hours_old))}
+
     cap = _Capture()
     jlog = logging.getLogger("jobspy")
     jlog.addHandler(cap)
     jlog.propagate = False
     try:
-        return _run_plan(scrape_jobs, plan, stats, hours_old, wanted, pmin, pmax, cap, jobs)
+        out = _run_plan(scrape_jobs, plan, stats, hours_old, wanted, pmin, pmax, cap, jobs, hours)
+        if db is not None and n_li:
+            done = stats.get("linkedin", {}).get("queries", 0)
+            db.kv_set(LINKEDIN_OFFSET_KEY, str((start + done) % n_li))
+        return out
     finally:
         jlog.removeHandler(cap)
 
 
-def _run_plan(scrape_jobs, plan, stats, hours_old, wanted, pmin, pmax, cap, jobs):
+def _run_plan(scrape_jobs, plan, stats, hours_old, wanted, pmin, pmax, cap, jobs, hours=None):
     dead: set[str] = set()  # sitios que nos están bloqueando en esta ejecución
     strikes: dict[str, int] = {}  # bloqueos consecutivos (los 429 sueltos son habituales)
     for site, kw in plan:
@@ -112,7 +138,7 @@ def _run_plan(scrape_jobs, plan, stats, hours_old, wanted, pmin, pmax, cap, jobs
         st["queries"] += 1
         cap.messages.clear()
         try:
-            got = _scrape(scrape_jobs, site, hours_old=hours_old, results_wanted=wanted, **kw)
+            got = _scrape(scrape_jobs, site, hours_old=(hours or {}).get(site, hours_old), results_wanted=wanted, **kw)
             st["jobs"] += len(got)
             jobs.extend(got)
             blocked = [m for m in cap.messages if "429" in m or "blocked" in m.lower()]

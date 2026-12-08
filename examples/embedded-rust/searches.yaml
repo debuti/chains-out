@@ -19,6 +19,10 @@ terms:
 sources:
   linkedin:
     enabled: true
+    # LinkedIn bloquea las IPs de GitHub tras ~10 búsquedas seguidas: se reparten entre
+    # ejecuciones (N por ejecución, por turnos) y la ventana se alarga para no perder ofertas.
+    max_queries_per_run: 12
+    hours_old: 48
     # LinkedIn ignora is_remote/job_type en JobSpy: el filtro lo hacen prefiltro + LLM.
     # Las descripciones se bajan aparte y solo de las ofertas nuevas (sources/linkedin_details.py).
     locations: [Spain, European Union, United Kingdom, Ireland, Switzerland, Netherlands, Germany, Remote]

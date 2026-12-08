@@ -38,7 +38,7 @@ def fetch_sources(s: Settings, stats: dict, only: set[str] | None = None,
         sub = dict(cfg)
         sub["sources"] = {k: v for k, v in srcs.items() if k in jobspy_sites}
         try:
-            jobs += jobspy_source.fetch(sub, stats)
+            jobs += jobspy_source.fetch(sub, stats, db)
         except Exception as e:  # noqa: BLE001
             log.warning("jobspy: %s", e)
             stats.setdefault("jobspy", {})["errors"] = 1

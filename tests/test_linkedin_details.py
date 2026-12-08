@@ -60,3 +60,15 @@ def test_stops_when_blocked(db, profile):
     f = FakeFetcher(ok=False, block_after=2)
     c = pipeline.enrich_linkedin(db, profile, f)
     assert len(f.calls) == 2 and c["linkedin_bloqueado"] == 1
+
+
+def test_rotate_linkedin_queries(db):
+    from chainsout.sources.jobspy_source import LINKEDIN_OFFSET_KEY, _rotate
+
+    plan = [("linkedin", {"n": i}) for i in range(5)] + [("indeed", {"n": 9})]
+    out, start = _rotate(plan, "linkedin", 2, db)
+    assert start == 0 and [p[1]["n"] for p in out] == [0, 1, 9]
+    db.kv_set(LINKEDIN_OFFSET_KEY, "4")
+    out, start = _rotate(plan, "linkedin", 2, db)
+    assert [p[1]["n"] for p in out] == [0, 4, 9]  # da la vuelta
+    assert _rotate(plan, "linkedin", 0, db)[0] == plan
