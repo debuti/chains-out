@@ -360,12 +360,14 @@ def daemon(every: int = typer.Option(3, help="Cada cuántas horas."),
            start: int = typer.Option(8, help="Primera hora del día."),
            end: int = typer.Option(22, help="Última hora del día."),
            tz: str = typer.Option(os.environ.get("TZ", "UTC")),
-           now: bool = typer.Option(False, "--now", help="Ejecutar una vez al arrancar.")):
+           now: bool = typer.Option(False, "--now", help="Ejecutar una vez al arrancar."),
+           buttons: int = typer.Option(0, help="Marcar los 👍/👎 cada N minutos entre ejecuciones "
+                                                "(0 = no).")):
     """Alternativa a cron: ejecuta `run` cada N horas entre START y END (hora local de TZ)."""
     _setup_logging()
     from .scheduler import loop
 
-    loop(every, start, end, tz, now, [])
+    loop(every, start, end, tz, now, [], buttons)
 
 
 def main() -> None:

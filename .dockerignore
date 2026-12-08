@@ -1,0 +1,15 @@
+.venv
+.git
+.github
+**/__pycache__
+.pytest_cache
+.tg-uploads
+*.db
+*.db-*
+*.log
+.env
+profile.yaml
+searches.yaml
+companies.yaml
+tests
+examples

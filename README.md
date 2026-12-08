@@ -70,6 +70,12 @@ setsid nohup uv run chainsout daemon >> daemon.log 2>&1 &
 
 No sobrevive a un reinicio del contenedor/máquina: hay que volver a lanzarlo.
 
+**Con Docker** (`Dockerfile` + `compose.yaml`): el daemon corre cada hora de 7 a 23 (Europe/Madrid)
+y marca los 👍/👎 cada 5 min. Monta esta carpeta en `/data` (`.env`, `profile.yaml`,
+`searches.yaml`, `companies.yaml` y `chainsout.db`); en `.env` hace falta además
+`CLAUDE_CODE_OAUTH_TOKEN` (de `claude setup-token`). Para pasar el estado desde Actions:
+workflow `exportar-estado` (instrucciones dentro) y desactivar `chainsout` y `botones`.
+
 ### GitHub Actions (sin máquina propia)
 `.github/workflows/chainsout.yml` ejecuta el pipeline 6 veces al día (también a mano, con
 "Run workflow"; el modo `test-notify` solo prueba Telegram).

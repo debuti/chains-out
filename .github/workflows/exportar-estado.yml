@@ -1,0 +1,24 @@
+# Saca la base de datos (cifrada) de la caché de Actions como artefacto, para pasarla a local:
+#   gh workflow run exportar-estado && gh run download <id> -n chainsout-db
+#   openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in chainsout.db.enc -out chainsout.db \
+#     -pass env:CHAINSOUT_DB_KEY
+name: exportar-estado
+on: workflow_dispatch
+permissions:
+  contents: read
+  actions: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: chainsout.db.enc
+          key: chainsout-db-none
+          restore-keys: chainsout-db-
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chainsout-db
+          path: chainsout.db.enc
+          retention-days: 1
+          if-no-files-found: error

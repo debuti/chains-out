@@ -1,0 +1,13 @@
+services:
+  chainsout:
+    build: .
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Madrid
+    volumes:
+      - ./:/data
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 1g
