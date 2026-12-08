@@ -2,6 +2,7 @@ services:
   chainsout:
     build: .
     restart: unless-stopped
+    env_file: .env
     environment:
       TZ: Europe/Madrid
     volumes:
