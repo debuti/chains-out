@@ -114,6 +114,14 @@ class DB:
         )
         self.conn.commit()
 
+    def update_job(self, job_id: int, **fields) -> None:
+        cols = [c for c in fields if c in _JOB_COLS]
+        if not cols:
+            return
+        self.conn.execute(f"UPDATE jobs SET {', '.join(f'{c} = ?' for c in cols)} WHERE id = ?",
+                          [*(fields[c] for c in cols), job_id])
+        self.conn.commit()
+
     def get_job(self, job_id: int) -> Job | None:
         row = self.conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
         return row_to_job(row) if row else None

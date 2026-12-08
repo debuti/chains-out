@@ -20,11 +20,12 @@ sources:
   linkedin:
     enabled: true
     # LinkedIn ignora is_remote/job_type en JobSpy: el filtro lo hacen prefiltro + LLM.
-    locations: [Spain, European Union, United Kingdom, Germany, Netherlands, Remote]
+    # Las descripciones se bajan aparte y solo de las ofertas nuevas (sources/linkedin_details.py).
+    locations: [Spain, European Union, United Kingdom, Ireland, Switzerland, Netherlands, Germany, Remote]
   indeed:
     enabled: true
     # Indeed va por país (country_indeed); se busca con is_remote + fulltime.
-    countries: [spain, uk, germany, netherlands]
+    countries: [spain, uk, ireland, switzerland, netherlands, germany]
   google:
     # Google Jobs vía JobSpy es poco fiable; desactivado por defecto.
     enabled: false

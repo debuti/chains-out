@@ -1,0 +1,62 @@
+from datetime import datetime, timedelta
+
+from chainsout import pipeline
+from chainsout.models import Job
+from chainsout.sources.linkedin_details import job_id
+
+
+class FakeFetcher:
+    def __init__(self, ok=True, block_after=None):
+        self.ok, self.block_after, self.calls, self.blocks = ok, block_after, [], 0
+
+    @property
+    def blocked(self):
+        return self.block_after is not None and len(self.calls) >= self.block_after
+
+    def details(self, url):
+        self.calls.append(url)
+        if not self.ok:
+            return None
+        return {"description": "Fully remote within EU. Firmware in Rust for Cortex-M.",
+                "job_type": "fulltime", "salary_min": None, "salary_max": None,
+                "currency": "", "salary_interval": ""}
+
+
+def li(n, title="Firmware Engineer", desc="", **kw):
+    return Job(source="linkedin", url=f"https://www.linkedin.com/jobs/view/{n}",
+               title=title, company=f"Acme {n}", location="Spain", description=desc, **kw)
+
+
+def ingest(db, *jobs):
+    pipeline.ingest(db, list(jobs))
+
+
+def test_job_id():
+    assert job_id("https://es.linkedin.com/jobs/view/firmware-at-x-4123456789?trk=a") == "4123456789"
+    assert job_id("https://example.com/x") is None
+
+
+def test_fetches_only_new_without_description_and_good_title(db, profile):
+    ingest(db, li(1), li(2, title="Embedded Software Intern"), li(3, desc="already here, remote"))
+    f = FakeFetcher()
+    c = pipeline.enrich_linkedin(db, profile, f)
+    assert c["linkedin_desc"] == 1 and len(f.calls) == 1 and f.calls[0].endswith("/1")
+    pre = pipeline.prefilter_new(db, profile)
+    assert pre["pending"] == 2  # 1 (ya con descripción) y 3
+
+
+def test_without_description_waits_then_gives_up(db, profile):
+    ingest(db, li(1))
+    pipeline.enrich_linkedin(db, profile, FakeFetcher(ok=False))
+    assert pipeline.prefilter_new(db, profile)["waiting_description"] == 1
+    assert db.jobs_by_status("new")
+    old = (datetime.now() - timedelta(days=3)).isoformat(timespec="seconds")
+    db.conn.execute("UPDATE jobs SET fetched_at = ?", (old,))
+    assert pipeline.prefilter_new(db, profile)["prefiltered"] == 1
+
+
+def test_stops_when_blocked(db, profile):
+    ingest(db, *[li(i) for i in range(1, 6)])
+    f = FakeFetcher(ok=False, block_after=2)
+    c = pipeline.enrich_linkedin(db, profile, f)
+    assert len(f.calls) == 2 and c["linkedin_bloqueado"] == 1

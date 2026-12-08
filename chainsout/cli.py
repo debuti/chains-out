@@ -84,6 +84,7 @@ def run(
     if not dry_run:
         pipeline.check_source_health(db, s, stats["sources"])
     stats["ingest"] = pipeline.ingest(db, jobs)
+    stats["linkedin"] = pipeline.enrich_linkedin(db, profile)
     stats["prefilter"] = pipeline.prefilter_new(db, profile)
     stats["classify"] = pipeline.classify_pending(db, s, profile, limit)
     notif, pending = pipeline.notify_pending(db, s, dry_run)
@@ -115,10 +116,13 @@ def fetch(source: Optional[list[str]] = typer.Option(None, "--source", "-s"),
     stats: dict = {}
     jobs = pipeline.fetch_sources(s, stats, set(source) if source else None, db)
     _log_sources(stats)
-    ing, pre = pipeline.ingest(db, jobs), pipeline.prefilter_new(db, profile)
-    log.info("ingest: %s", _fmt(ing))
+    ing = pipeline.ingest(db, jobs)
+    li = pipeline.enrich_linkedin(db, profile)
+    pre = pipeline.prefilter_new(db, profile)
+    log.info("ingest: %s", _fmt(ing + li))
     log.info("prefiltro: %s", _fmt(pre))
-    db.finish_run(run_id, {"sources": stats, "ingest": dict(ing), "prefilter": dict(pre)})
+    db.finish_run(run_id, {"sources": stats, "ingest": dict(ing), "linkedin": dict(li),
+                           "prefilter": dict(pre)})
 
 
 @app.command()

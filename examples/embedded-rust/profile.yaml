@@ -28,11 +28,6 @@ criteria:
       work required" sin opción EOR/contractor, "remote within Germany", "must be based in X" (si X
       no es España ni una región que la incluya), etc. Aceptar "remote EU/EMEA/Europe/worldwide",
       "CET ±2h" y las que contratan en España (empleado, EOR o contractor).
-  - id: employer_country
-    type: hard
-    text: >-
-      Empleador de la UE o del Reino Unido, o empresas de fuera (p. ej. EE. UU.) que contraten en
-      la UE/España.
   - id: domain
     type: hard
     text: >-
@@ -46,12 +41,14 @@ criteria:
       Rust suma nota (mejor si es no_std/embedded). C/C++ embebido también vale, con algo menos
       de nota.
   - id: salary
-    type: almost_hard
+    type: preference
     text: >-
-      Salario > 140k EUR/GBP brutos anuales. Si lo publican y el máximo de la banda es menor →
-      descartar (hard_fail salary_below). Si no lo publican → NO descartar: estima la probabilidad
-      de que supere 140k (seniority, tipo y tamaño de empresa, empresa de EE. UU. que paga bandas
-      de EE. UU., financiación, sector) y márcalo como estimado.
+      Salario alto (umbral 140k EUR/GBP brutos anuales). NUNCA descartes ni bajes de match a
+      maybe por el salario: muchas empresas que pagan bien no lo publican, y una banda publicada
+      algo baja se negocia. Úsalo solo para la nota: súbela si publica ≥140k o es probable
+      (empresa de EE. UU. con bandas de EE. UU.; Reino Unido, Irlanda, Suiza, Países Bajos,
+      nórdicos; scale-up bien financiada; staff/principal) y bájala si la banda publicada es
+      claramente baja o es un mercado de sueldos bajos. Indica siempre si es estimado.
 
 scoring:
   # Notificar si decision == match, o si decision == maybe y score >= UMBRAL_MAYBE (.env).
@@ -137,4 +134,6 @@ prefilter:
     - 'telework'
     - 'teletrabajo'
     - 'en remoto'
+    - 'remoto'
+    - 'a distancia'
     - 'mobiles arbeiten'

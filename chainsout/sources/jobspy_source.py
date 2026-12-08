@@ -80,7 +80,7 @@ def fetch(cfg: dict, stats: dict) -> list[Job]:
         if srcs.get("linkedin", {}).get("enabled"):
             for loc in srcs["linkedin"].get("locations", []):
                 plan.append(("linkedin", dict(search_term=term, location=loc,
-                                              fetch_description=True)))
+                                              fetch_description=False)))
         if srcs.get("indeed", {}).get("enabled"):
             for country in srcs["indeed"].get("countries", []):
                 # Indeed solo admite UNO de: hours_old | (job_type + is_remote). Usamos

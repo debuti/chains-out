@@ -7,6 +7,7 @@ from collections import Counter
 
 import json
 import time
+from datetime import datetime, timedelta
 
 from .classify import Classifier, unavailable_kind
 from .config import Settings, load_yaml
@@ -93,10 +94,59 @@ def ingest(db: DB, jobs: list[Job]) -> Counter:
     return c
 
 
+LINKEDIN_DETAILS_MAX = 80       # páginas de oferta por ejecución
+LINKEDIN_WAIT_DAYS = 2          # tras esto, se prefiltra con lo que haya
+
+
+def _waiting_description(job: Job) -> bool:
+    return job.source == "linkedin" and not (job.description or "").strip()
+
+
+def enrich_linkedin(db: DB, profile: dict, fetcher=None,
+                    limit: int = LINKEDIN_DETAILS_MAX) -> Counter:
+    """Baja la descripción de las ofertas nuevas de LinkedIn que no la traen.
+
+    Solo las que pasan el filtro de título/empresa (no se gastan peticiones en las que se
+    van a tirar igual). Las que no se consiguen se quedan en 'new' para la siguiente ejecución.
+    """
+    pf = Prefilter(profile)
+    todo = [j for j in db.jobs_by_status("new")
+            if _waiting_description(j) and not pf.check_title(j)]
+    c: Counter = Counter()
+    if not todo:
+        return c
+    if fetcher is None:
+        from .sources.linkedin_details import Fetcher
+        fetcher = Fetcher()
+    for job in todo[:limit]:
+        if fetcher.blocked:
+            break
+        d = fetcher.details(job.url)
+        if not d:
+            c["linkedin_sin_desc"] += 1
+            continue
+        if job.job_type:
+            d.pop("job_type")
+        if job.salary_min or job.salary_max:
+            for k in ("salary_min", "salary_max", "currency", "salary_interval"):
+                d.pop(k)
+        db.update_job(job.id, **d)
+        c["linkedin_desc"] += 1
+    if fetcher.blocked:
+        log.warning("linkedin: bloqueado al bajar descripciones; se sigue en la próxima ejecución")
+        c["linkedin_bloqueado"] = 1
+    return c
+
+
 def prefilter_new(db: DB, profile: dict) -> Counter:
     pf = Prefilter(profile)
     c: Counter = Counter()
+    cutoff = (datetime.now() - timedelta(days=LINKEDIN_WAIT_DAYS)).isoformat(timespec="seconds")
     for job in db.jobs_by_status("new"):
+        if (_waiting_description(job) and not pf.check_title(job)
+                and (job.fetched_at or "") > cutoff):
+            c["waiting_description"] += 1  # se reintenta bajar la descripción
+            continue
         reason = pf.check(job)
         if reason:
             db.set_status(job.id, "prefiltered", reason)

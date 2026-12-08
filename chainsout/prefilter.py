@@ -23,13 +23,19 @@ class Prefilter:
                 return f"company:{rx.pattern}"
         return None
 
-    def check(self, job: Job) -> str | None:
-        """None si pasa; si no, el motivo del descarte."""
+    def check_title(self, job: Job) -> str | None:
+        """Lo que se puede decidir sin descripción: empresa y título."""
         if reason := self.company_excluded(job):
             return reason
         for rx in self.title_reject:
             if rx.search(job.title or ""):
                 return f"title:{rx.pattern}"
+        return None
+
+    def check(self, job: Job) -> str | None:
+        """None si pasa; si no, el motivo del descarte."""
+        if reason := self.check_title(job):
+            return reason
         types = {t.strip().lower().replace("-", "").replace("_", "")
                  for t in (job.job_type or "").split(",") if t.strip()}
         # Solo descartamos si TODOS los tipos declarados son malos (p. ej. "fulltime, parttime" pasa).
