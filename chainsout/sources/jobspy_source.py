@@ -119,7 +119,8 @@ def fetch(cfg: dict, stats: dict, db=None) -> list[Job]:
     jlog.addHandler(cap)
     jlog.propagate = False
     try:
-        out = _run_plan(scrape_jobs, plan, stats, hours_old, wanted, pmin, pmax, cap, jobs, hours)
+        out = _run_plan(scrape_jobs, plan, stats, hours_old, wanted, pmin, pmax, cap, jobs, hours,
+                        {"linkedin": li["pause_seconds"]} if li.get("pause_seconds") else None)
         if db is not None and n_li:
             done = stats.get("linkedin", {}).get("queries", 0)
             db.kv_set(LINKEDIN_OFFSET_KEY, str((start + done) % n_li))
@@ -128,7 +129,7 @@ def fetch(cfg: dict, stats: dict, db=None) -> list[Job]:
         jlog.removeHandler(cap)
 
 
-def _run_plan(scrape_jobs, plan, stats, hours_old, wanted, pmin, pmax, cap, jobs, hours=None):
+def _run_plan(scrape_jobs, plan, stats, hours_old, wanted, pmin, pmax, cap, jobs, hours=None, pauses=None):
     dead: set[str] = set()  # sitios que nos están bloqueando en esta ejecución
     strikes: dict[str, int] = {}  # bloqueos consecutivos (los 429 sueltos son habituales)
     for site, kw in plan:
@@ -142,8 +143,10 @@ def _run_plan(scrape_jobs, plan, stats, hours_old, wanted, pmin, pmax, cap, jobs
             st["jobs"] += len(got)
             jobs.extend(got)
             blocked = [m for m in cap.messages if "429" in m or "blocked" in m.lower()]
-            if blocked:
+            if blocked and not got:
                 raise RuntimeError(blocked[0])
+            if blocked:  # la primera página llegó y cortó en las siguientes: no es un bloqueo
+                st["partial"] = st.get("partial", 0) + 1
             strikes[site] = 0
             if not got:
                 st["empty"] += 1
@@ -156,5 +159,6 @@ def _run_plan(scrape_jobs, plan, stats, hours_old, wanted, pmin, pmax, cap, jobs
                 if strikes[site] >= 3:
                     log.warning("%s bloqueado (3 x 429 seguidos); se omite el resto", site)
                     dead.add(site)
-        time.sleep(random.uniform(pmin, pmax))
+        lo, hi = (pauses or {}).get(site, (pmin, pmax))
+        time.sleep(random.uniform(lo, hi))
     return jobs

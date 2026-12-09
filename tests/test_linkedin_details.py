@@ -72,3 +72,35 @@ def test_rotate_linkedin_queries(db):
     out, start = _rotate(plan, "linkedin", 2, db)
     assert [p[1]["n"] for p in out] == [0, 4, 9]  # da la vuelta
     assert _rotate(plan, "linkedin", 0, db)[0] == plan
+
+
+def test_partial_429_is_not_a_block(monkeypatch):
+    import logging
+
+    import pandas as pd
+
+    from chainsout.sources import jobspy_source as js
+
+    monkeypatch.setattr(js.time, "sleep", lambda s: None)
+    calls = []
+
+    def fake(site_name, **kw):
+        calls.append(kw["search_term"])
+        logging.getLogger("jobspy.linkedin").warning("response status code 429 (blocked)")
+        rows = [] if kw["search_term"].startswith("vacía") else [
+            {"site": "linkedin", "job_url": f"https://www.linkedin.com/jobs/view/{len(calls)}",
+             "title": "Firmware", "company": "X", "location": "Spain"}]
+        return pd.DataFrame(rows)
+
+    cap = js._Capture()
+    jl = logging.getLogger("jobspy")
+    jl.addHandler(cap)
+    try:
+        plan = [("linkedin", {"search_term": t}) for t in
+                ["a", "b", "c", "d", "vacía1", "vacía2", "vacía3", "e"]]
+        stats = {}
+        js._run_plan(fake, plan, stats, 24, 25, 0, 0, cap, [])
+    finally:
+        jl.removeHandler(cap)
+    st = stats["linkedin"]
+    assert st["partial"] == 4 and st["errors"] == 3 and "e" not in calls

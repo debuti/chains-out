@@ -24,6 +24,7 @@ sources:
     # ventana se alarga para no perder ofertas.
     max_queries_per_run: 6
     hours_old: 48
+    pause_seconds: [20, 40]  # entre búsquedas de LinkedIn (hay tiempo: corre cada hora)
     # LinkedIn ignora is_remote/job_type en JobSpy: el filtro lo hacen prefiltro + LLM.
     # Las descripciones se bajan aparte y solo de las ofertas nuevas (sources/linkedin_details.py).
     locations: [Spain, European Union, United Kingdom, Ireland, Switzerland, Netherlands, Germany, Remote]
