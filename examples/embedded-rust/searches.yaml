@@ -2,7 +2,7 @@
 
 defaults:
   hours_old: 24          # ventana de antigüedad (el cron va cada 3 h; la dedup evita repes)
-  results_wanted: 25     # por combinación término × ubicación
+  results_wanted: 50     # por combinación término × ubicación (LinkedIn: 10 por página)
   pause_seconds: [4, 9]  # pausa aleatoria entre peticiones
 
 terms:
